@@ -1,0 +1,149 @@
+/* Project Warmth city map (lazy-loaded with the map chunk). */
+.wm-map-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin-bottom: 1rem;
+}
+
+.wm-map {
+  width: 100%;
+  height: 260px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #1a1a1a;
+  overflow: hidden;
+  z-index: 0; /* keep Leaflet's panes under the fixed navbar */
+  font-family: var(--font-body);
+}
+
+@media (min-width: 768px) {
+  .wm-map {
+    height: 380px;
+  }
+}
+
+/* Dark version of the standard OpenStreetMap tiles, to sit in the page's theme. */
+.wm-map .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.85) saturate(0.7);
+}
+
+.wm-map-hint {
+  font-size: 0.8rem;
+  color: #a8a29e;
+}
+
+/* Pins */
+.wm-pin {
+  background: none;
+  border: none;
+}
+
+.wm-pin-shape {
+  position: absolute;
+  left: 3px;
+  top: 2px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+  background: #f59e0b;
+  border: 2px solid #1c1917;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+}
+
+.wm-pin-shape::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  margin: -3.5px 0 0 -3.5px;
+  border-radius: 50%;
+  background: #1c1917;
+}
+
+.wm-pin-full .wm-pin-shape {
+  background: #a8a29e;
+}
+
+.wm-pin:focus-visible {
+  outline: none;
+}
+
+.wm-pin:focus-visible .wm-pin-shape {
+  outline: 3px solid #fde68a;
+  outline-offset: 2px;
+}
+
+/* Popups and controls, restyled for the dark theme */
+.wm-map .leaflet-popup-content-wrapper,
+.wm-map .leaflet-popup-tip {
+  background: #1c1917;
+  color: #f5f5f4;
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+
+.wm-map .leaflet-popup-content {
+  margin: 0.8rem 1rem;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.wm-map .leaflet-popup-content p {
+  margin: 0;
+}
+
+.wm-map .wm-popup-title {
+  font-weight: 700;
+  color: #fff;
+  margin-bottom: 0.2rem;
+}
+
+.wm-map .wm-popup-full {
+  color: #fecaca;
+  font-weight: 600;
+}
+
+.wm-map .wm-popup-line {
+  color: #d6d3d1;
+}
+
+.wm-map .wm-popup-links {
+  display: flex;
+  gap: 1rem;
+  margin-top: 0.5rem;
+}
+
+.wm-map .wm-popup-links a {
+  color: #fbbf24;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.wm-map .leaflet-container a.leaflet-popup-close-button,
+.wm-map a.leaflet-popup-close-button {
+  color: #d6d3d1;
+}
+
+.wm-map .leaflet-bar a {
+  background: #1c1917;
+  color: #fde68a;
+  border-bottom-color: rgba(255, 255, 255, 0.15);
+}
+
+.wm-map .leaflet-bar a:hover {
+  background: #292524;
+}
+
+.wm-map .leaflet-control-attribution {
+  background: rgba(12, 10, 9, 0.8);
+  color: #d6d3d1;
+}
+
+.wm-map .leaflet-control-attribution a {
+  color: #fbbf24;
+}

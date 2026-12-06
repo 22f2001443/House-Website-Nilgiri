@@ -723,6 +723,13 @@
   margin-bottom: 0;
 }
 
+/* ---------- Map (the map itself is styled in CentresMap.css) ---------- */
+.wm-map-loading {
+  height: 260px;
+  border-radius: var(--wm-radius);
+  margin-bottom: 1rem;
+}
+
 /* ---------- Pickup + share ---------- */
 .wm-pickup {
   display: flex;
@@ -839,6 +846,10 @@
   .wm-pickup {
     flex-direction: row;
     align-items: center;
+  }
+
+  .wm-map-loading {
+    height: 380px;
   }
 
   .wm-pickup > div {

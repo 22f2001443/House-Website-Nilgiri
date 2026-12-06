@@ -44,7 +44,7 @@ Tips:
 
 ## Getting lat and lng from Google Maps
 
-These let the site show "≈ 2 km away" and sort centres by distance.
+These put the centre on the city's map, and let the site show "≈ 2 km away" and sort centres by distance.
 
 - **On a phone:** open Google Maps, then press and hold on the exact spot until a red pin drops. The coordinates appear in the search box at the top, e.g. `22.5868, 88.4171`. Tap them to copy.
 - **On a computer:** right-click the spot in Google Maps. The first line of the menu is the coordinates; click it to copy.

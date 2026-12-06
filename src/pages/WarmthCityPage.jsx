@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { Suspense, lazy, useMemo, useState } from 'react';
 import { Link, Navigate, useLocation, useParams } from 'react-router-dom';
 import { MotionConfig, motion as Motion } from 'framer-motion';
 import { ArrowLeft, Info, LoaderCircle, LocateFixed, MapPinOff, Search, X } from 'lucide-react';
@@ -18,8 +18,11 @@ import {
 } from '../lib/warmth';
 import CentreCard, { CentreCardSkeleton } from '../components/warmth/CentreCard';
 import ShareBar from '../components/warmth/ShareBar';
-import { FallbackNotice, LoadError, PickupCta } from '../components/warmth/WarmthBits';
+import { FallbackNotice, LoadError, MapBoundary, PickupCta } from '../components/warmth/WarmthBits';
 import './WarmthPage.css';
+
+// Leaflet only loads when a city page has something to put on the map.
+const CentresMap = lazy(() => import('../components/warmth/CentresMap'));
 
 const CityView = ({ city }) => {
   useDocumentTitle(`Project Warmth — ${city.name} | Nilgiri House`);
@@ -58,6 +61,7 @@ const CityView = ({ city }) => {
   };
 
   const anyDistances = Boolean(userLocation) && cityCentres.some(hasCoords);
+  const mapItems = results.filter(({ centre }) => hasCoords(centre));
   const otherCities = warmth.cities.filter((c) => c.slug !== city.slug);
   const dateRange = formatDateRange(warmth.dates.cityCollectionFrom, warmth.dates.collectionUntil);
 
@@ -165,6 +169,13 @@ const CityView = ({ city }) => {
                   ? `${results.length} of ${cityCentres.length} centres match “${query.trim()}”`
                   : `${cityCentres.length} ${cityCentres.length === 1 ? 'centre' : 'centres'} in ${city.name}`}
               </p>
+              {mapItems.length > 0 && (
+                <MapBoundary>
+                  <Suspense fallback={<div className="wm-map-loading wm-skel" aria-hidden="true" />}>
+                    <CentresMap city={city} items={mapItems} userLocation={userLocation} />
+                  </Suspense>
+                </MapBoundary>
+              )}
               {results.length === 0 ? (
                 <div className="wm-empty">
                   <p>No centres match “{query.trim()}”.</p>

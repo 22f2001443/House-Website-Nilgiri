@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { AlertTriangle, ExternalLink, Flame, HandHeart, RefreshCw } from 'lucide-react';
+import React, { Component, useState } from 'react';
+import { AlertTriangle, ExternalLink, Flame, HandHeart, MapPinOff, RefreshCw } from 'lucide-react';
 import { warmth } from '../../data/warmth';
 
 // An <img> that turns into a text badge when the file is missing.
@@ -106,3 +106,31 @@ export const PickupCta = ({ cityName }) => {
     </section>
   );
 };
+
+// If the map's code fails to load or render, keep the page and the list working.
+export class MapBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { failed: false };
+  }
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  componentDidCatch(error) {
+    console.error('Project Warmth map failed to load:', error);
+  }
+
+  render() {
+    if (this.state.failed) {
+      return (
+        <div className="wm-notice">
+          <MapPinOff size={18} aria-hidden="true" />
+          <p>The map couldn't load. Every centre is still listed below, with directions.</p>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
