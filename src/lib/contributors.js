@@ -8,6 +8,18 @@ export const slugify = (name = '') =>
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-+|-+$/g, '');
 
+export const contributorInitials = (name = '') =>
+    String(name)
+        .split(' ')
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((word) => word[0])
+        .join('')
+        .toUpperCase();
+
+// "2025-26" → "2025–26" for display.
+export const tenureLabel = (tenure = '') => tenure.replace(/^(\d{4})-(\d{2})$/, '$1–$2');
+
 export const tenureStartYear = (tenure = '') => {
     const match = /^(\d{4})/.exec(tenure);
     return match ? parseInt(match[1], 10) : -1;

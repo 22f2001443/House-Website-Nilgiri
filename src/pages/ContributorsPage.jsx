@@ -1,163 +1,100 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { motion, useMotionValue, useTransform, useSpring } from 'framer-motion';
-import { Sparkles } from 'lucide-react';
-import { loadContributors, compareTenures } from '../lib/contributors';
+import { Code2 } from 'lucide-react';
+
+import { compareTenures, contributorInitials, loadContributors, tenureLabel } from '../lib/contributors';
 import ContributorSocials from '../components/ContributorSocials';
-import './contributorsBackground.css';
-import './ContributorsPage.css';
+import { useAsync } from '@/hooks/use-async';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Card } from '@/components/ui/card';
+import { Page, PageHeader, Section } from '@/components/site/layout';
+import { CardSkeleton, EmptyState } from '@/components/site/bits';
 
-const getInitials = (name = '') =>
-    name
-        .split(' ')
-        .filter(Boolean)
-        .slice(0, 2)
-        .map((word) => word[0])
-        .join('')
-        .toUpperCase();
+/* /contributors — the people in public/contributors.yml, newest tenure first. */
 
-const ContributorCard = ({ contributor, index }) => {
-    const ref = useRef(null);
+const TONES = ['purple', 'blue', 'red'];
 
-    const x = useMotionValue(0);
-    const y = useMotionValue(0);
-
-    const mouseXSpring = useSpring(x);
-    const mouseYSpring = useSpring(y);
-
-    const rotateX = useTransform(mouseYSpring, [-0.5, 0.5], ['17.5deg', '-17.5deg']);
-    const rotateY = useTransform(mouseXSpring, [-0.5, 0.5], ['-17.5deg', '17.5deg']);
-
-    const handleMouseMove = (e) => {
-        if (!ref.current) return;
-        const rect = ref.current.getBoundingClientRect();
-        const mouseX = e.clientX - rect.left;
-        const mouseY = e.clientY - rect.top;
-        x.set(mouseX / rect.width - 0.5);
-        y.set(mouseY / rect.height - 0.5);
-    };
-
-    const handleMouseLeave = () => {
-        x.set(0);
-        y.set(0);
-    };
-
-    return (
-        <div className="contributors-member-wrap">
-            <Link to={`/contributors/${contributor.slug}`} className="contributors-member-link">
-                <motion.div
-                    ref={ref}
-                    onMouseMove={handleMouseMove}
-                    onMouseLeave={handleMouseLeave}
-                    style={{ rotateY, rotateX, transformStyle: 'preserve-3d' }}
-                    className="contributors-member-card"
-                    initial={{ opacity: 0, scale: 0.8 }}
-                    whileInView={{ opacity: 1, scale: 1 }}
-                    transition={{ delay: index * 0.08, type: 'spring', stiffness: 100 }}
-                    viewport={{ once: true }}
-                >
-                    <div className="portrait-container">
-                        <div className="portrait-bg"></div>
-                        {contributor.image ? (
-                            <img src={contributor.image} alt={contributor.name} className="portrait-img" />
-                        ) : (
-                            <div className="portrait-placeholder">
-                                <span className="portrait-placeholder-initials">{getInitials(contributor.name)}</span>
-                            </div>
-                        )}
-                        <div className="portrait-overlay"></div>
-                    </div>
-                    <div className="member-info">
-                        <h3>{contributor.name}</h3>
-                        {contributor.role && <p className="role">{contributor.role}</p>}
-                    </div>
-                </motion.div>
-            </Link>
-            <ContributorSocials socials={contributor.socials} />
-        </div>
-    );
-};
+const ContributorCard = ({ contributor, tone }) => (
+    <Card as="article" radius="md" padding="frame" className="gap-0">
+        <Link to={`/contributors/${contributor.slug}`} className="group block text-ink no-underline hover:text-ink">
+            <div className="relative grid h-[190px] place-items-center overflow-hidden rounded-2xl bg-[#DCE4EE]">
+                {contributor.image ? (
+                    <img
+                        src={contributor.image}
+                        alt=""
+                        loading="lazy"
+                        className="absolute inset-0 block size-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none"
+                    />
+                ) : (
+                    <Avatar tone={tone} size="xl">
+                        <AvatarFallback>{contributorInitials(contributor.name)}</AvatarFallback>
+                    </Avatar>
+                )}
+            </div>
+            <div className="px-2 pb-1 pt-3">
+                <h3 className="text-[15px] font-semibold leading-snug group-hover:text-link">{contributor.name}</h3>
+                {contributor.role ? <p className="mt-0.5 text-[13px] text-ink-3">{contributor.role}</p> : null}
+            </div>
+        </Link>
+        <ContributorSocials socials={contributor.socials} name={contributor.name} className="px-2 pb-1.5 pt-2" />
+    </Card>
+);
 
 const ContributorsPage = () => {
-    const [groups, setGroups] = useState(null);
-    const [loading, setLoading] = useState(true);
-    const [loadError, setLoadError] = useState(false);
+    const { data: contributors, loading, error } = useAsync(loadContributors, [], []);
 
-    useEffect(() => {
-        let active = true;
-        loadContributors()
-            .then((list) => {
-                if (!active) return;
-                const g = {};
-                list.forEach((c) => {
-                    if (!g[c.tenure]) g[c.tenure] = [];
-                    g[c.tenure].push(c);
-                });
-                setGroups(g);
-            })
-            .catch((error) => {
-                console.error('Failed to load contributors:', error);
-                if (active) setLoadError(true);
-            })
-            .finally(() => {
-                if (active) setLoading(false);
-            });
-        return () => {
-            active = false;
-        };
-    }, []);
-
-    const tenureGroups = groups ? Object.keys(groups).sort(compareTenures) : [];
+    const groups = useMemo(() => {
+        const byTenure = contributors.reduce((acc, c) => {
+            (acc[c.tenure] ||= []).push(c);
+            return acc;
+        }, {});
+        return Object.keys(byTenure)
+            .sort(compareTenures)
+            .map((tenure) => ({ tenure, people: byTenure[tenure] }));
+    }, [contributors]);
 
     return (
-        <div className="resources-page contributors-page">
-            <div className="contributors-bg" aria-hidden="true">
-                <div className="contributors-blob contributors-blob--a"></div>
-                <div className="contributors-blob contributors-blob--b"></div>
-                <div className="contributors-blob contributors-blob--c"></div>
-                <div className="contributors-noise"></div>
-                <div className="contributors-vignette"></div>
-            </div>
-            <div className="resources-header-wrapper section-header">
-                <span className="section-tag">Credit Where It's Due</span>
-                <h1 className="section-title">The Contributors</h1>
-                <div className="resources-intro-text">
-                    <p>
-                        Every great house is built by the hands of many. These are the developers
-                        who poured their nights and weekends into crafting the Nilgiri House website,
-                        from the first line of code to the last pixel. Tap a builder to meet them.
-                    </p>
-                </div>
-            </div>
+        <Page>
+            <PageHeader
+                eyebrow="Credit where it's due"
+                title="Contributors"
+                lead="The people who built the Nilgiri House website, from the first line of code to the last pixel. Pick one to meet them."
+            />
 
-            {loading ? (
-                <div className="resources-loading">Assembling the squad…</div>
-            ) : loadError ? (
-                <div className="resources-empty">
-                    The registry could not be reached right now. Please try again shortly.
-                </div>
-            ) : !tenureGroups.length ? (
-                <div className="resources-empty">The forge is quiet for now, come back soon to meet the builders.</div>
-            ) : (
-                <div className="contributors-container">
-                    {tenureGroups.map((tenure) => (
-                        <div key={tenure} className="contributors-section">
-                            <div className="contributors-section-header">
-                                <div className="contributors-section-icon">
-                                    <Sparkles size={20} />
-                                </div>
-                                <h2 className="contributors-section-title">{tenure}</h2>
+            <div aria-live="polite" aria-busy={loading}>
+                {loading ? (
+                    <Section className="pt-4">
+                        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(200px,100%),1fr))] gap-4">
+                            {[0, 1, 2, 3].map((i) => <CardSkeleton key={i} className="min-h-[270px] rounded-[22px]" />)}
+                        </div>
+                    </Section>
+                ) : error || !groups.length ? (
+                    <Section className="pt-4">
+                        <EmptyState icon={Code2} title={error ? "The contributors list couldn't be loaded" : 'No contributors listed yet'}>
+                            {error ? 'Please try again shortly.' : 'Come back soon to meet the builders.'}
+                        </EmptyState>
+                    </Section>
+                ) : (
+                    groups.map(({ tenure, people }, gi) => (
+                        <Section key={tenure} className="pb-2 pt-6" aria-labelledby={`tenure-${gi}`}>
+                            <div className="flex items-baseline gap-3">
+                                <h2 id={`tenure-${gi}`} className="font-display text-2xl font-semibold text-ink">
+                                    {tenureLabel(tenure)}
+                                </h2>
+                                <span className="text-[13px] text-ink-4">
+                                    {people.length} {people.length === 1 ? 'builder' : 'builders'}
+                                </span>
                             </div>
-                            <div className="contributors-grid">
-                                {groups[tenure].map((contributor, index) => (
-                                    <ContributorCard key={contributor.slug || contributor.id} contributor={contributor} index={index} />
+                            <div className="mt-3.5 grid grid-cols-[repeat(auto-fill,minmax(min(200px,100%),1fr))] gap-4">
+                                {people.map((c, i) => (
+                                    <ContributorCard key={c.slug || c.id} contributor={c} tone={TONES[i % TONES.length]} />
                                 ))}
                             </div>
-                        </div>
-                    ))}
-                </div>
-            )}
-        </div>
+                        </Section>
+                    ))
+                )}
+            </div>
+        </Page>
     );
 };
 
