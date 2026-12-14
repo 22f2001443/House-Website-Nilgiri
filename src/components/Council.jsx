@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import yaml from 'js-yaml';
-import { Users } from 'lucide-react';
+import { Linkedin, Users } from 'lucide-react';
 
 import client from '../api/client';
+import { cn } from '@/lib/utils';
 import { compareLeadershipPriority, sortByLeadershipPriority } from '../lib/councilPriority';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -83,6 +84,37 @@ const normalizeTeam = (member) => {
 
 const getMemberRole = (member) => member.role || member.position;
 
+/* The live council is the latest tenure_year in the table (the rule in
+   docs/council-history/design.md): once admins save members for the next
+   year, the page switches to them. Rows without a year are kept. */
+const currentTerm = (members) => {
+    const years = members.map((m) => Number(m.tenure_year)).filter((y) => Number.isInteger(y) && y > 2000);
+    if (!years.length) return { year: null, members };
+    const year = Math.max(...years);
+    return { year, members: members.filter((m) => !m.tenure_year || Number(m.tenure_year) === year) };
+};
+
+const termLabel = (year) => `${year}–${String((year + 1) % 100).padStart(2, '0')}`;
+
+/* Only http(s) links from the admin form are rendered. */
+const linkedinUrl = (member) => (/^https?:\/\//i.test(member.linkedin || '') ? member.linkedin.trim() : null);
+
+const LinkedinLink = ({ member, className }) => {
+    const href = linkedinUrl(member);
+    if (!href) return null;
+    return (
+        <a
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`${member.name} on LinkedIn`}
+            className={cn('glass rim-thin relative grid size-8 shrink-0 place-items-center rounded-full text-link no-underline transition-transform hover:-translate-y-px hover:text-link-hover', className)}
+        >
+            <Linkedin aria-hidden="true" size={14} />
+        </a>
+    );
+};
+
 /* The teams under the UHC, in page order, each with its avatar colour. */
 const GROUPS = [
     { team: 'Multimedia/PR/WebOps', title: 'Operations', tone: 'blue' },
@@ -124,10 +156,11 @@ const LeaderCard = ({ member, tone }) => (
         <MemberAvatar member={member} tone={tone} size="xl" />
         <h3 className="mt-3.5 font-display text-lg font-semibold text-ink">{member.name}</h3>
         <p className="mt-0.5 text-sm text-ink-3">{getMemberRole(member)}</p>
-        {member.region ? (
-            <Badge size="sm" className="mt-2.5">
-                {member.region}
-            </Badge>
+        {member.region || linkedinUrl(member) ? (
+            <div className="mt-2.5 flex items-center gap-2">
+                {member.region ? <Badge size="sm">{member.region}</Badge> : null}
+                <LinkedinLink member={member} />
+            </div>
         ) : null}
     </Card>
 );
@@ -136,12 +169,13 @@ const LeaderCard = ({ member, tone }) => (
 const MemberCard = ({ member, tone }) => (
     <Card as="article" radius="md" padding="none" className="flex-row items-center gap-3 px-3.5 py-3">
         <MemberAvatar member={member} tone={tone} />
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
             <h3 className="text-[15px] font-semibold text-ink">{member.name}</h3>
             <p className="mt-0.5 text-[13px] text-ink-3">
                 {[getMemberRole(member), member.region].filter(Boolean).join(' · ')}
             </p>
         </div>
+        <LinkedinLink member={member} />
     </Card>
 );
 
@@ -188,6 +222,7 @@ const CouncilRoster = ({ council }) => {
 const Council = ({ archive = false }) => {
     const [council, setCouncil] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [term, setTerm] = useState(null);
     const [selectedYear, setSelectedYear] = useState(COUNCIL_ARCHIVE_YEARS[0].label);
 
     useEffect(() => {
@@ -208,7 +243,11 @@ const Council = ({ archive = false }) => {
                 const response = await client.get('/council?limit=20');
                 const councilData = Array.isArray(response.data) ? response.data : response.data?.council || [];
                 if (councilData.length > 0) {
-                    if (alive) setCouncil(councilData.map(normalizeTeam));
+                    const current = currentTerm(councilData);
+                    if (alive) {
+                        setTerm(current.year);
+                        setCouncil(current.members.map(normalizeTeam));
+                    }
                     return;
                 }
 
@@ -240,7 +279,7 @@ const Council = ({ archive = false }) => {
                 lead={
                     archive
                         ? 'Every past council of Nilgiri House, term by term.'
-                        : 'The people who run Nilgiri House, from leadership to regional coordinators.'
+                        : `The people who run Nilgiri House, from leadership to regional coordinators${term ? `, for the ${termLabel(term)} term` : ''}.`
                 }
             >
                 {archive ? (
