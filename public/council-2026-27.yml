@@ -1,4 +1,11 @@
-niligiri_uhc: []
+niligiri_uhc:
+  - name: Soumya Mazumdar
+    position: Secretary
+  - name: Sayantan Dey
+    position: Deputy Secretary
+  - name: Samyabrata Roy
+    position: Web Admin
+    website: https://beta.samyabrata.codeium.xyz/
 operations: []
 regional_coordinators: []
 mentors: []

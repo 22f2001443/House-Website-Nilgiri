@@ -1,10 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import yaml from 'js-yaml';
-import { Linkedin, Users } from 'lucide-react';
+import { Globe, Linkedin, Users } from 'lucide-react';
 
 import client from '../api/client';
-import { cn } from '@/lib/utils';
 import { compareLeadershipPriority, sortByLeadershipPriority } from '../lib/councilPriority';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -18,6 +17,9 @@ const COUNCIL_ARCHIVE_YEARS = [
     { label: '2025-26', file: 'council-2025-26.yml' },
     { label: '2026-27', file: 'council-2026-27.yml' },
 ];
+
+/* The newest term file in public/ also feeds the live page (see mergeTerms). */
+const LATEST_TERM_FILE = COUNCIL_ARCHIVE_YEARS[COUNCIL_ARCHIVE_YEARS.length - 1];
 
 const flattenYamlCouncilData = (yamlData) => {
     const flattenedData = [];
@@ -84,6 +86,12 @@ const normalizeTeam = (member) => {
 
 const getMemberRole = (member) => member.role || member.position;
 
+const loadTermFile = async ({ file }) => {
+    const response = await fetch(`/${file}`);
+    if (!response.ok) return [];
+    return flattenYamlCouncilData(yaml.load(await response.text()) || {});
+};
+
 /* The live council is the latest tenure_year in the table (the rule in
    docs/council-history/design.md): once admins save members for the next
    year, the page switches to them. Rows without a year are kept. */
@@ -94,26 +102,61 @@ const currentTerm = (members) => {
     return { year, members: members.filter((m) => !m.tenure_year || Number(m.tenure_year) === year) };
 };
 
+const nameKey = (name = '') => name.trim().toLowerCase().replace(/\s+/g, ' ');
+const filled = (member) => Object.fromEntries(Object.entries(member).filter(([, v]) => v !== null && v !== undefined && v !== ''));
+
+/*
+ * The live council: the admin table's current term, plus the members listed
+ * in the newest public/council-*.yml for that same term (the file can hold
+ * people the table doesn't have yet). When both list a person, the table's
+ * values win and the file only fills gaps such as `website`. Whichever
+ * source has the newer term is shown on its own.
+ */
+const mergeTerms = (rows, fileTerm) => {
+    const table = currentTerm(rows);
+    const tableMembers = table.members.map(normalizeTeam);
+    if (!fileTerm.members.length || (table.year && table.year > fileTerm.year)) {
+        return { year: table.year, members: tableMembers };
+    }
+    if (!rows.length || (table.year && table.year < fileTerm.year)) {
+        return { year: fileTerm.year, members: fileTerm.members };
+    }
+    const fromFile = new Map(fileTerm.members.map((m) => [nameKey(m.name), m]));
+    const members = tableMembers.map((m) => {
+        const key = nameKey(m.name);
+        const extra = fromFile.get(key);
+        fromFile.delete(key);
+        return extra ? { ...extra, ...filled(m) } : m;
+    });
+    return { year: table.year ?? fileTerm.year, members: [...members, ...fromFile.values()] };
+};
+
 const termLabel = (year) => `${year}–${String((year + 1) % 100).padStart(2, '0')}`;
 
-/* Only http(s) links from the admin form are rendered. */
-const linkedinUrl = (member) => (/^https?:\/\//i.test(member.linkedin || '') ? member.linkedin.trim() : null);
+/* Only http(s) links are rendered. */
+const httpUrl = (value) => (/^https?:\/\//i.test(value || '') ? value.trim() : null);
 
-const LinkedinLink = ({ member, className }) => {
-    const href = linkedinUrl(member);
-    if (!href) return null;
-    return (
+const memberLinks = (member) =>
+    [
+        { key: 'linkedin', href: httpUrl(member.linkedin), label: `${member.name} on LinkedIn`, Icon: Linkedin },
+        { key: 'website', href: httpUrl(member.website), label: `${member.name}'s website`, Icon: Globe },
+    ].filter((link) => link.href);
+
+/* LinkedIn and personal website, as small glass icons. */
+const MemberLinks = ({ member }) =>
+    memberLinks(member).map((link) => (
         <a
-            href={href}
+            key={link.key}
+            href={link.href}
             target="_blank"
             rel="noopener noreferrer"
-            aria-label={`${member.name} on LinkedIn`}
-            className={cn('glass rim-thin relative grid size-8 shrink-0 place-items-center rounded-full text-link no-underline transition-transform hover:-translate-y-px hover:text-link-hover', className)}
+            aria-label={link.label}
+            title={link.label}
+            className="glass rim-thin relative grid size-8 shrink-0 place-items-center rounded-full text-link no-underline transition-transform hover:-translate-y-px hover:text-link-hover"
         >
-            <Linkedin aria-hidden="true" size={14} />
+            {React.createElement(link.Icon, { 'aria-hidden': true, size: 14 })}
         </a>
-    );
-};
+    ));
 
 /* The teams under the UHC, in page order, each with its avatar colour. */
 const GROUPS = [
@@ -156,10 +199,10 @@ const LeaderCard = ({ member, tone }) => (
         <MemberAvatar member={member} tone={tone} size="xl" />
         <h3 className="mt-3.5 font-display text-lg font-semibold text-ink">{member.name}</h3>
         <p className="mt-0.5 text-sm text-ink-3">{getMemberRole(member)}</p>
-        {member.region || linkedinUrl(member) ? (
+        {member.region || memberLinks(member).length ? (
             <div className="mt-2.5 flex items-center gap-2">
                 {member.region ? <Badge size="sm">{member.region}</Badge> : null}
-                <LinkedinLink member={member} />
+                <MemberLinks member={member} />
             </div>
         ) : null}
     </Card>
@@ -175,7 +218,7 @@ const MemberCard = ({ member, tone }) => (
                 {[getMemberRole(member), member.region].filter(Boolean).join(' · ')}
             </p>
         </div>
-        <LinkedinLink member={member} />
+        <MemberLinks member={member} />
     </Card>
 );
 
@@ -233,20 +276,27 @@ const Council = ({ archive = false }) => {
                 if (archive) {
                     const yearConfig = COUNCIL_ARCHIVE_YEARS.find((y) => y.label === selectedYear);
                     if (!yearConfig) return alive && setCouncil([]);
-                    const yamlResponse = await fetch(`/${yearConfig.file}`);
-                    if (!yamlResponse.ok) return alive && setCouncil([]);
-                    const yamlData = yaml.load(await yamlResponse.text()) || {};
-                    if (alive) setCouncil(flattenYamlCouncilData(yamlData));
+                    const members = await loadTermFile(yearConfig);
+                    if (alive) setCouncil(members);
                     return;
                 }
 
-                const response = await client.get('/council?limit=20');
-                const councilData = Array.isArray(response.data) ? response.data : response.data?.council || [];
-                if (councilData.length > 0) {
-                    const current = currentTerm(councilData);
+                const [rows, fileMembers] = await Promise.all([
+                    client
+                        .get('/council?limit=20')
+                        .then((response) => (Array.isArray(response.data) ? response.data : response.data?.council || []))
+                        .catch((error) => {
+                            console.error('Failed to fetch council:', error);
+                            return [];
+                        }),
+                    loadTermFile(LATEST_TERM_FILE).catch(() => []),
+                ]);
+                const fileYear = Number(LATEST_TERM_FILE.label.slice(0, 4));
+                const current = mergeTerms(rows, { year: fileYear, members: fileMembers });
+                if (current.members.length) {
                     if (alive) {
                         setTerm(current.year);
-                        setCouncil(current.members.map(normalizeTeam));
+                        setCouncil(current.members);
                     }
                     return;
                 }
