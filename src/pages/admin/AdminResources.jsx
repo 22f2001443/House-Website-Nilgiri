@@ -12,7 +12,8 @@ const AdminResources = () => {
     const emptyForm = { title: '', url: '', section: 'Academics' };
     const [formData, setFormData] = useState(emptyForm);
 
-    const SECTIONS = ['Academics', 'Quick Links', 'Student Activity', 'Annual Fest', 'Other'];
+    // 'Video': YouTube links in this section feed the home page's "Watch our stories" card.
+    const SECTIONS = ['Academics', 'Quick Links', 'Student Activity', 'Annual Fest', 'Video', 'Other'];
 
     useEffect(() => { fetchLinks(); }, []);
 
@@ -203,6 +204,11 @@ const AdminResources = () => {
                                         <select className="field-select" value={formData.section} onChange={e => setFormData({ ...formData, section: e.target.value })}>
                                             {SECTIONS.map(c => <option key={c} value={c}>{c}</option>)}
                                         </select>
+                                        {formData.section === 'Video' && (
+                                            <p style={{ marginTop: '0.4rem', fontSize: '0.7rem', opacity: 0.6 }}>
+                                                Paste a YouTube link. The newest video shows on the home page under "Watch our stories".
+                                            </p>
+                                        )}
                                     </div>
 
                                 </div>

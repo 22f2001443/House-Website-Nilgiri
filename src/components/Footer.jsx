@@ -69,7 +69,7 @@ const FullFooter = ({ year }) => (
                     {CONTACT_EMAIL}
                 </a>
                 <Button asChild variant="glass" size="sm" className="mt-4">
-                    <Link to="/login">Admin portal</Link>
+                    <Link to="/admin">Admin portal</Link>
                 </Button>
             </div>
         </div>

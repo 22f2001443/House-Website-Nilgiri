@@ -13,7 +13,8 @@ import {
     BookOpen,
     LogOut,
     Mail,
-    ShieldCheck
+    ShieldCheck,
+    Globe
 } from 'lucide-react';
 
 const Sidebar = ({ navItems, handleLogout }) => {
@@ -327,6 +328,18 @@ const Sidebar = ({ navItems, handleLogout }) => {
                                 </Link>
                             );
                         })}
+
+                        {/* Back to the public site, styled like the items above. */}
+                        <Link
+                            to="/"
+                            className={`nav-item ${isCollapsed ? 'nav-item-collapsed' : ''}`}
+                        >
+                            <div className="nav-icon">
+                                <Globe size={15} strokeWidth={1.5} />
+                            </div>
+                            {!isCollapsed && <span className="nav-item-label">View site</span>}
+                            {isCollapsed && <span className="nav-tooltip">View site</span>}
+                        </Link>
                     </nav>
 
                     {/* ── Footer ── */}
