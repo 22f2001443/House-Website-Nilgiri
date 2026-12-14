@@ -69,9 +69,10 @@ export function normalizeEvent(raw) {
   };
 }
 
-/* Every event, upcoming first (soonest first), then past (latest first). */
+/* Every event, upcoming first (soonest first), then past (latest first).
+   No limit: the API sorts oldest first, so a limit would drop the newest. */
 export async function fetchEvents() {
-  const response = await client.get('/events?limit=100');
+  const response = await client.get('/events');
   const events = (response.data?.events || []).map(normalizeEvent);
   const upcoming = events
     .filter((e) => !e.isPast)
@@ -117,6 +118,7 @@ export function normalizeMeetup(raw) {
   return {
     id: raw.id,
     title: raw.title || 'Meetup',
+    number: Number.isFinite(Number(raw.meetup_number)) && raw.meetup_number !== null ? Number(raw.meetup_number) : null,
     description: raw.description || '',
     location: raw.location || '',
     organiser: raw.organiser || raw.organizer || '',
@@ -163,6 +165,7 @@ export async function fetchCommunities() {
     name: c.name,
     description: c.description || 'Active community',
     category: (c.category || '').toLowerCase(),
+    image: c.image || '',
   }));
 }
 

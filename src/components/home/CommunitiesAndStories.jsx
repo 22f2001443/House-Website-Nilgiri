@@ -35,12 +35,26 @@ const iconFor = (community) => {
     return ICONS[key] || Users;
 };
 
+/* The logo admins upload for the community, else an icon picked from its name. */
+const CommunityMark = ({ community, index }) =>
+    community.image ? (
+        <img src={community.image} alt="" loading="lazy" className="size-10 rounded-[14px] object-cover shadow-[0_0_0_2px_#fff,0_6px_12px_-6px_rgba(45,55,95,.4)]" />
+    ) : (
+        <div className={cn('glass rim-thin relative grid size-10 place-items-center rounded-[14px]', TINTS[index % 3])}>
+            {React.createElement(iconFor(community), { 'aria-hidden': true, size: 18, strokeWidth: 2 })}
+        </div>
+    );
+
 const CommunityCard = ({ community, index }) => {
     return (
-        <Card radius="md" padding="sm" className="min-w-0 gap-3">
-            <div className={cn('glass rim-thin relative grid size-10 place-items-center rounded-[14px]', TINTS[index % 3])}>
-                {React.createElement(iconFor(community), { 'aria-hidden': true, size: 18, strokeWidth: 2 })}
-            </div>
+        <Card
+            as={Link}
+            to="/community"
+            radius="md"
+            padding="sm"
+            className="min-w-0 gap-3 text-ink no-underline transition-transform hover:-translate-y-px hover:text-ink"
+        >
+            <CommunityMark community={community} index={index} />
             <div>
                 <CardTitle className="text-base">{community.name}</CardTitle>
                 <CardDescription className="mt-1 line-clamp-2 text-[13px] leading-normal">{community.description}</CardDescription>

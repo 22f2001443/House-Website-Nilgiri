@@ -81,6 +81,7 @@ const MeetupDialog = ({ meetup, open, onOpenChange }) => {
                         <div className="flex flex-wrap items-center gap-2 pr-12">
                             <DateTile date={meetup.date} />
                             <StatusBadge meetup={meetup} />
+                            {meetup.number ? <Badge>Meetup #{meetup.number}</Badge> : null}
                         </div>
                         <DialogTitle className="text-[clamp(20px,2.2vw,24px)]">{meetup.title}</DialogTitle>
                         {meetup.description ? (
