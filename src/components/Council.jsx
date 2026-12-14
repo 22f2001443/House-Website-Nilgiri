@@ -1,16 +1,24 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { motion, useMotionValue, useTransform, useSpring } from 'framer-motion';
-import client from '../api/client';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import yaml from 'js-yaml';
-import './Council.css';
-import { compareLeadershipPriority, sortByLeadershipPriority } from '../lib/councilPriority';
+import { Users } from 'lucide-react';
 
-export const COUNCIL_ARCHIVE_YEARS = [
+import client from '../api/client';
+import { compareLeadershipPriority, sortByLeadershipPriority } from '../lib/councilPriority';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Page, PageHeader, Section } from '@/components/site/layout';
+import { CardSkeleton, EmptyState } from '@/components/site/bits';
+
+const COUNCIL_ARCHIVE_YEARS = [
     { label: '2025-26', file: 'council-2025-26.yml' },
     { label: '2026-27', file: 'council-2026-27.yml' },
 ];
 
-export const flattenYamlCouncilData = (yamlData) => {
+const flattenYamlCouncilData = (yamlData) => {
     const flattenedData = [];
     Object.keys(yamlData).forEach(category => {
         (yamlData[category] || []).forEach(member => {
@@ -48,267 +56,247 @@ export const flattenYamlCouncilData = (yamlData) => {
     return flattenedData;
 };
 
-const CouncilCard = ({ member, index }) => {
-    const ref = useRef(null);
+// Normalize team names from the API to match the groups below.
+const normalizeTeam = (member) => {
+    const rawTeam = (member.team || '').trim();
+    let team = rawTeam;
+    let subTeam = '';
 
-    const x = useMotionValue(0);
-    const y = useMotionValue(0);
+    if (rawTeam === 'Operations' || rawTeam === 'Multimedia' || rawTeam === 'WebOps') {
+        team = 'Multimedia/PR/WebOps';
+        const pos = (member.position || member.role || '').toLowerCase();
+        if (pos.includes('pr')) {
+            subTeam = 'PR';
+        } else if (pos.includes('webops') || pos.includes('web-ops') || pos.includes('web admin') || pos.includes('web-admin')) {
+            subTeam = 'WebOps';
+        } else {
+            subTeam = 'Multimedia';
+        }
+    } else if (rawTeam === 'Mentor') {
+        team = 'Mentors';
+    } else if (rawTeam === 'Community Admin' || rawTeam === 'Commnunity Admin') {
+        team = 'Community Admins';
+    }
 
-    const mouseXSpring = useSpring(x);
-    const mouseYSpring = useSpring(y);
+    return { ...member, team, subTeam, role: (member.role || member.position || '').trim() };
+};
 
-    const rotateX = useTransform(mouseYSpring, [-0.5, 0.5], ["17.5deg", "-17.5deg"]);
-    const rotateY = useTransform(mouseXSpring, [-0.5, 0.5], ["-17.5deg", "17.5deg"]);
+const getMemberRole = (member) => member.role || member.position;
 
-    const handleMouseMove = (e) => {
-        if (!ref.current) return;
+/* The teams under the UHC, in page order, each with its avatar colour. */
+const GROUPS = [
+    { team: 'Multimedia/PR/WebOps', title: 'Operations', tone: 'blue' },
+    { team: 'RC', title: 'Regional coordinators', tone: 'red' },
+    { team: 'Mentors', title: 'Mentors', tone: 'purple' },
+    { team: 'Community Admins', title: 'Community admins', tone: 'blue' },
+];
+const UHC_TONES = ['purple', 'blue', 'red'];
+const KNOWN_TEAMS = new Set(['UHC', ...GROUPS.map((g) => g.team)]);
 
-        const rect = ref.current.getBoundingClientRect();
+const initials = (name = '') => {
+    const parts = name.trim().split(/\s+/).filter(Boolean);
+    if (!parts.length) return '?';
+    const first = parts[0][0] || '';
+    const last = parts.length > 1 ? parts[parts.length - 1][0] : '';
+    return (first + last).toUpperCase();
+};
 
-        const width = rect.width;
-        const height = rect.height;
+const sortTeam = (members, team) => {
+    if (team !== 'Multimedia/PR/WebOps') return sortByLeadershipPriority(members, getMemberRole);
+    const order = { Multimedia: 1, PR: 2, WebOps: 3 };
+    return [...members].sort((a, b) => {
+        const leadershipDiff = compareLeadershipPriority(a, b, getMemberRole);
+        if (leadershipDiff !== 0) return leadershipDiff;
+        return (order[a.subTeam] || 4) - (order[b.subTeam] || 4);
+    });
+};
 
-        const mouseX = e.clientX - rect.left;
-        const mouseY = e.clientY - rect.top;
+const MemberAvatar = ({ member, tone, size }) => (
+    <Avatar tone={tone} size={size}>
+        {member.profile_photo_url ? <AvatarImage src={member.profile_photo_url} alt="" /> : null}
+        <AvatarFallback>{initials(member.name)}</AvatarFallback>
+    </Avatar>
+);
 
-        const xPct = mouseX / width - 0.5;
-        const yPct = mouseY / height - 0.5;
+/* UHC: large centred card. */
+const LeaderCard = ({ member, tone }) => (
+    <Card as="article" radius="lg" padding="default" className="min-w-0 flex-[1_1_240px] items-center py-6 text-center [--panel-fill:rgba(255,255,255,.62)]">
+        <MemberAvatar member={member} tone={tone} size="xl" />
+        <h3 className="mt-3.5 font-display text-lg font-semibold text-ink">{member.name}</h3>
+        <p className="mt-0.5 text-sm text-ink-3">{getMemberRole(member)}</p>
+        {member.region ? (
+            <Badge size="sm" className="mt-2.5">
+                {member.region}
+            </Badge>
+        ) : null}
+    </Card>
+);
 
-        x.set(xPct);
-        y.set(yPct);
-    };
+/* Everyone else: compact row card. */
+const MemberCard = ({ member, tone }) => (
+    <Card as="article" radius="md" padding="none" className="flex-row items-center gap-3 px-3.5 py-3">
+        <MemberAvatar member={member} tone={tone} />
+        <div className="min-w-0">
+            <h3 className="text-[15px] font-semibold text-ink">{member.name}</h3>
+            <p className="mt-0.5 text-[13px] text-ink-3">
+                {[getMemberRole(member), member.region].filter(Boolean).join(' · ')}
+            </p>
+        </div>
+    </Card>
+);
 
-    const handleMouseLeave = () => {
-        x.set(0);
-        y.set(0);
-    };
+const CouncilRoster = ({ council }) => {
+    const uhc = sortTeam(council.filter((m) => m.team === 'UHC'), 'UHC');
+    const others = council.filter((m) => !KNOWN_TEAMS.has(m.team));
+    const groups = [
+        ...GROUPS.map((g) => ({ ...g, members: sortTeam(council.filter((m) => m.team === g.team), g.team) })),
+        { team: 'other', title: 'Council members', tone: 'blue', members: sortByLeadershipPriority(others, getMemberRole) },
+    ].filter((g) => g.members.length);
 
     return (
-        <motion.div
-            ref={ref}
-            onMouseMove={handleMouseMove}
-            onMouseLeave={handleMouseLeave}
-            style={{
-                rotateY,
-                rotateX,
-                transformStyle: "preserve-3d",
-            }}
-            className="council-member-card"
-            initial={{ opacity: 0, scale: 0.8 }}
-            whileInView={{ opacity: 1, scale: 1 }}
-            transition={{ delay: index * 0.1, type: 'spring', stiffness: 100 }}
-            viewport={{ once: true }}
-        >
-            <div className="portrait-container">
-                <div className="portrait-bg"></div>
-                {member.profile_photo_url ? (
-                    <img src={member.profile_photo_url} alt={member.name} className="portrait-img" />
-                ) : (
-                    <div className="portrait-placeholder">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+        <>
+            {uhc.length ? (
+                <Section className="py-4" aria-labelledby="uhc-h">
+                    <h2 id="uhc-h" className="font-display text-2xl font-semibold text-ink">Nilgiri UHC</h2>
+                    <div className="mt-4 flex flex-wrap gap-4">
+                        {uhc.map((member, i) => (
+                            <LeaderCard key={member.id || `${member.name}-${i}`} member={member} tone={UHC_TONES[i % UHC_TONES.length]} />
+                        ))}
                     </div>
-                )}
-                <div className="portrait-overlay"></div>
-            </div>
-            <div className="member-info">
-                <h3>{member.name}</h3>
-                <p className="role">{member.role}</p>
-            </div>
-        </motion.div>
+                </Section>
+            ) : null}
+
+            {groups.map((group) => (
+                <Section key={group.team} className="pb-2 pt-6" aria-labelledby={`team-${group.team}`}>
+                    <div className="flex items-baseline gap-3">
+                        <h2 id={`team-${group.team}`} className="font-display text-2xl font-semibold text-ink">{group.title}</h2>
+                        <span className="text-[13px] text-ink-4">
+                            {group.members.length} {group.members.length === 1 ? 'member' : 'members'}
+                        </span>
+                    </div>
+                    <div className="mt-3.5 grid grid-cols-[repeat(auto-fill,minmax(min(240px,100%),1fr))] gap-3">
+                        {group.members.map((member, i) => (
+                            <MemberCard key={member.id || `${member.name}-${i}`} member={member} tone={group.tone} />
+                        ))}
+                    </div>
+                </Section>
+            ))}
+        </>
     );
 };
 
 const Council = ({ archive = false }) => {
     const [council, setCouncil] = useState([]);
     const [loading, setLoading] = useState(true);
-    const [selectedCategory, setSelectedCategory] = useState('UHC');
     const [selectedYear, setSelectedYear] = useState(COUNCIL_ARCHIVE_YEARS[0].label);
 
-    // Normalize team names from the API to match our UI category buttons
-    const normalizeTeam = (member) => {
-        const rawTeam = (member.team || '').trim();
-        let team = rawTeam;
-        let subTeam = '';
-
-        if (rawTeam === 'Operations') {
-            team = 'Multimedia/PR/WebOps';
-            const pos = (member.position || member.role || '').toLowerCase();
-            if (pos.includes('pr')) {
-                subTeam = 'PR';
-            } else if (pos.includes('webops') || pos.includes('web-ops') || pos.includes('web admin') || pos.includes('web-admin')) {
-                subTeam = 'WebOps';
-            } else {
-                subTeam = 'Multimedia';
-            }
-        } else if (rawTeam === 'Mentor') {
-            team = 'Mentors';
-        } else if (rawTeam === 'Community Admin' || rawTeam === 'Commnunity Admin') {
-            team = 'Community Admins';
-        }
-        // UHC and RC already match
-
-        return { ...member, team, subTeam, role: member.role || member.position };
-    };
-
-
-
     useEffect(() => {
+        let alive = true;
         const fetchCouncil = async () => {
             setLoading(true);
             try {
                 if (archive) {
                     const yearConfig = COUNCIL_ARCHIVE_YEARS.find((y) => y.label === selectedYear);
-                    if (!yearConfig) {
-                        setCouncil([]);
-                        return;
-                    }
-
+                    if (!yearConfig) return alive && setCouncil([]);
                     const yamlResponse = await fetch(`/${yearConfig.file}`);
-                    if (!yamlResponse.ok) {
-                        setCouncil([]);
-                        return;
-                    }
-
-                    const yamlText = await yamlResponse.text();
-                    const yamlData = yaml.load(yamlText) || {};
-                    setCouncil(flattenYamlCouncilData(yamlData));
+                    if (!yamlResponse.ok) return alive && setCouncil([]);
+                    const yamlData = yaml.load(await yamlResponse.text()) || {};
+                    if (alive) setCouncil(flattenYamlCouncilData(yamlData));
                     return;
                 }
 
                 const response = await client.get('/council?limit=20');
-                const councilData = Array.isArray(response.data)
-                    ? response.data
-                    : response.data?.council || [];
-
+                const councilData = Array.isArray(response.data) ? response.data : response.data?.council || [];
                 if (councilData.length > 0) {
-                    setCouncil(councilData.map(normalizeTeam));
+                    if (alive) setCouncil(councilData.map(normalizeTeam));
                     return;
                 }
 
-                // Fallback to the static YAML file from Supabase Storage bucket if the API request above fails or is empty.
+                // Fallback to the static YAML file from Supabase Storage if the API returns nothing.
                 const yamlResponse = await fetch('https://nvzrcjadhflrsoieqxyu.supabase.co/storage/v1/object/public/public-data/council-data.yml');
-                if (!yamlResponse.ok) {
-                    setCouncil([]);
-                    return;
-                }
-
-                const yamlText = await yamlResponse.text();
-                const yamlData = yaml.load(yamlText) || {};
-                setCouncil(flattenYamlCouncilData(yamlData));
+                if (!yamlResponse.ok) return alive && setCouncil([]);
+                const yamlData = yaml.load(await yamlResponse.text()) || {};
+                if (alive) setCouncil(flattenYamlCouncilData(yamlData));
             } catch (error) {
-                console.error("Failed to fetch council:", error);
-                setCouncil([]);
+                console.error('Failed to fetch council:', error);
+                if (alive) setCouncil([]);
             } finally {
-                setLoading(false);
+                if (alive) setLoading(false);
             }
         };
         fetchCouncil();
+        return () => {
+            alive = false;
+        };
     }, [archive, selectedYear]);
 
-    let filteredCouncil = [];
-    const getMemberRole = (member) => member.role || member.position;
-
-    if (selectedCategory === 'Multimedia/PR/WebOps') {
-        filteredCouncil = council.filter(member => member.team === 'Multimedia/PR/WebOps');
-        filteredCouncil.sort((a, b) => {
-            const leadershipDiff = compareLeadershipPriority(a, b, getMemberRole);
-            if (leadershipDiff !== 0) return leadershipDiff;
-            const order = { 'Multimedia': 1, 'PR': 2, 'WebOps': 3 };
-            return (order[a.subTeam] || 4) - (order[b.subTeam] || 4);
-        });
-    } else {
-        filteredCouncil = sortByLeadershipPriority(
-            council.filter(member => member.team === selectedCategory),
-            getMemberRole
-        );
-    }
+    const memberCount = useMemo(() => council.length, [council]);
 
     return (
-        <section className="council-section" id="council">
-            <motion.div
-                className="section-header center"
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
+        <Page>
+            <PageHeader
+                eyebrow={archive ? 'Archive' : 'High council'}
+                title={archive ? 'Council archive' : 'The Council'}
+                lead={
+                    archive
+                        ? 'Every past council of Nilgiri House, term by term.'
+                        : 'The people who run Nilgiri House, from leadership to regional coordinators.'
+                }
             >
-                <span className="section-tag">{archive ? 'Archive' : 'Governance'}</span>
-                <h2 className="section-title">{archive ? 'Council Archive' : 'The House Council'}</h2>
-                <p className="section-subtitle">
-                    {archive
-                        ? 'Browse past House Council rosters by academic year.'
-                        : 'Meet the visionary leaders driving Nilgiri forward.'}
-                </p>
-            </motion.div>
+                {archive ? (
+                    <>
+                        <Tabs value={selectedYear} onValueChange={setSelectedYear} className="block">
+                            <TabsList aria-label="Council term">
+                                {COUNCIL_ARCHIVE_YEARS.map((year) => (
+                                    <TabsTrigger key={year.label} value={year.label}>
+                                        {year.label.replace('-', '–')}
+                                    </TabsTrigger>
+                                ))}
+                            </TabsList>
+                        </Tabs>
+                        <Button asChild variant="glass">
+                            <Link to="/council">Current council</Link>
+                        </Button>
+                    </>
+                ) : (
+                    <Button asChild variant="glass">
+                        <Link to="/council/archive">Council archive</Link>
+                    </Button>
+                )}
+            </PageHeader>
 
-            {archive && (
-                <div className="year-selector-bar">
-                    <label htmlFor="council-year-select" className="year-selector-label">
-                        Academic Year
-                    </label>
-                    <select
-                        id="council-year-select"
-                        className="year-selector"
-                        value={selectedYear}
-                        onChange={(e) => setSelectedYear(e.target.value)}
-                    >
-                        {COUNCIL_ARCHIVE_YEARS.map((year) => (
-                            <option key={year.label} value={year.label}>
-                                {year.label}
-                            </option>
-                        ))}
-                    </select>
-                </div>
-            )}
-
-            <div className="category-bar">
-                <button
-                    className={`category-btn ${selectedCategory === 'UHC' ? 'active' : ''}`}
-                    onClick={() => setSelectedCategory('UHC')}
-                >
-                    UHC
-                </button>
-                <button
-                    className={`category-btn ${selectedCategory === 'Multimedia/PR/WebOps' ? 'active' : ''}`}
-                    onClick={() => setSelectedCategory('Multimedia/PR/WebOps')}
-                >
-                    Multimedia/PR/WebOps
-                </button>
-                <button
-                    className={`category-btn ${selectedCategory === 'RC' ? 'active' : ''}`}
-                    onClick={() => setSelectedCategory('RC')}
-                >
-                    RC
-                </button>
-                <button
-                    className={`category-btn ${selectedCategory === 'Community Admins' ? 'active' : ''}`}
-                    onClick={() => setSelectedCategory('Community Admins')}
-                >
-                    Community Admins
-                </button>
-                <button
-                    className={`category-btn ${selectedCategory === 'Mentors' ? 'active' : ''}`}
-                    onClick={() => setSelectedCategory('Mentors')}
-                >
-                    Mentors
-                </button>
+            <div aria-live="polite" aria-busy={loading}>
+                {loading ? (
+                    <Section className="py-4">
+                        <div className="flex flex-wrap gap-4">
+                            {[0, 1, 2].map((i) => <CardSkeleton key={i} className="min-h-[220px] flex-[1_1_240px] rounded-[26px]" />)}
+                        </div>
+                    </Section>
+                ) : memberCount === 0 ? (
+                    <Section className="py-4">
+                        <EmptyState icon={Users} title="No council listed yet">
+                            The council is yet to be decided. Kindly check back later.
+                        </EmptyState>
+                    </Section>
+                ) : (
+                    <CouncilRoster council={council} />
+                )}
             </div>
 
-            {loading ? (
-                <div className="forest-empty-state">
-                    <p>Loading council data...</p>
-                </div>
-            ) : filteredCouncil.length === 0 ? (
-                <div className="forest-empty-state">
-                    <p>The council is yet to be decided. Kindly check back later</p>
-                </div>
-            ) : (
-                <div className="council-grid">
-                    {filteredCouncil.map((member, idx) => (
-                        <CouncilCard key={member.id || `${member.name}-${member.role}-${idx}`} member={member} index={idx} />
-                    ))}
-                </div>
-            )}
-        </section>
+            {!archive ? (
+                <Section className="pt-8" aria-labelledby="archive-h">
+                    <Card radius="lg" padding="none" className="flex-row flex-wrap items-center justify-between gap-4 px-6 py-5 [--panel-fill:rgba(255,255,255,.62)]">
+                        <div>
+                            <h2 id="archive-h" className="font-display text-xl font-semibold text-ink">Council archive</h2>
+                            <p className="mt-1 text-sm text-ink-3">Every past council of Nilgiri House, term by term.</p>
+                        </div>
+                        <Button asChild variant="purple">
+                            <Link to="/council/archive">Open the archive</Link>
+                        </Button>
+                    </Card>
+                </Section>
+            ) : null}
+        </Page>
     );
 };
 
