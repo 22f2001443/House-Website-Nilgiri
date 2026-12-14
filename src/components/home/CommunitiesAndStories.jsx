@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Activity, Brain, Code, Music, Play, Plus, Trophy, Users, Zap } from 'lucide-react';
+import { Play } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
 import { SOCIAL_LINKS } from '@/lib/site-links';
@@ -9,47 +9,13 @@ import { Card, CardDescription, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Eyebrow, Section } from '@/components/site/layout';
 import { CardSkeleton } from '@/components/site/bits';
-
-const ICONS = {
-    technical: Code,
-    coding: Code,
-    sports: Trophy,
-    cultural: Music,
-    social: Users,
-    esports: Zap,
-    chess: Brain,
-    statistics: Activity,
-    quiz: Plus,
-};
-
-/* Tints cycle like the design: coral, sky, lavender. */
-const TINTS = [
-    'text-[#C9381C] [--glass-fill:rgba(255,232,224,.85)]',
-    'text-link [--glass-fill:rgba(224,234,255,.9)]',
-    'text-[#7849E4] [--glass-fill:rgba(236,228,255,.9)]',
-];
-
-const iconFor = (community) => {
-    const name = `${community.category} ${community.name}`.toLowerCase();
-    const key = Object.keys(ICONS).find((k) => name.includes(k));
-    return ICONS[key] || Users;
-};
-
-/* The logo admins upload for the community, else an icon picked from its name. */
-const CommunityMark = ({ community, index }) =>
-    community.image ? (
-        <img src={community.image} alt="" loading="lazy" className="size-10 rounded-[14px] object-cover shadow-[0_0_0_2px_#fff,0_6px_12px_-6px_rgba(45,55,95,.4)]" />
-    ) : (
-        <div className={cn('glass rim-thin relative grid size-10 place-items-center rounded-[14px]', TINTS[index % 3])}>
-            {React.createElement(iconFor(community), { 'aria-hidden': true, size: 18, strokeWidth: 2 })}
-        </div>
-    );
+import { CommunityMark } from '@/components/site/community';
 
 const CommunityCard = ({ community, index }) => {
     return (
         <Card
             as={Link}
-            to="/community"
+            to={`/community?community=${encodeURIComponent(community.id)}`}
             radius="md"
             padding="sm"
             className="min-w-0 gap-3 text-ink no-underline transition-transform hover:-translate-y-px hover:text-ink"
@@ -57,7 +23,7 @@ const CommunityCard = ({ community, index }) => {
             <CommunityMark community={community} index={index} />
             <div>
                 <CardTitle className="text-base">{community.name}</CardTitle>
-                <CardDescription className="mt-1 line-clamp-2 text-[13px] leading-normal">{community.description}</CardDescription>
+                <CardDescription className="mt-1 line-clamp-2 text-[13px] leading-normal">{community.description || 'Active community'}</CardDescription>
             </div>
         </Card>
     );

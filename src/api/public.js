@@ -157,15 +157,71 @@ export async function fetchAchievements(limit = 100) {
 
 /* ------------------------------------------------------------ communities */
 
+/*
+ * The list endpoint returns a community's raw `events` column (event IDs,
+ * often as JSON text); only GET /communities/:id resolves them into events.
+ * Keep resolved events and drop bare IDs.
+ */
+function parseCommunityEvents(value) {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((e) => e && typeof e === 'object' && e.title)
+    .map((e, i) => ({ id: e.id || i, title: e.title, date: parseDate(e.date), location: e.location || '', image: e.image || '' }));
+}
+
+export function normalizeCommunity(c, index = 0) {
+  return {
+    id: c.id ?? index,
+    name: c.name || 'Community',
+    description: c.description || '',
+    category: (c.category || '').toLowerCase().trim(),
+    image: c.image || '',
+    lead: c.lead || '',
+    joiningForm: c.joining_form || '',
+    instagram: c.instagram || '',
+    events: parseCommunityEvents(c.events),
+  };
+}
+
 export async function fetchCommunities() {
   const response = await client.get('/communities?cache=true');
-  const list = Array.isArray(response.data) ? response.data : [];
-  return list.map((c, i) => ({
-    id: c.id || i,
-    name: c.name,
-    description: c.description || 'Active community',
-    category: (c.category || '').toLowerCase(),
-    image: c.image || '',
+  const list = Array.isArray(response.data) ? response.data : response.data?.communities || [];
+  return list.map(normalizeCommunity);
+}
+
+/* One community, with the events it hosted. */
+export async function fetchCommunity(id) {
+  const response = await client.get(`/communities/${encodeURIComponent(id)}`);
+  return normalizeCommunity(response.data?.community || response.data);
+}
+
+/* ---------------------------------------------------------------- links */
+
+/* Admin "Resources". category is "Section" or "Section > Subsection". */
+export async function fetchLinks() {
+  const response = await client.get('/links?limit=500');
+  return (response.data?.links || []).map((link) => {
+    const [section, subsection] = String(link.category || 'Other').split(' > ').map((part) => part.trim());
+    return {
+      id: link.id,
+      title: link.title || link.url,
+      url: link.url,
+      description: link.description || '',
+      section: section || 'Other',
+      subsection: subsection || '',
+    };
+  });
+}
+
+/* --------------------------------------------------------------- contacts */
+
+export async function fetchContacts() {
+  const response = await client.get('/contacts');
+  return (response.data?.contacts || []).map((c) => ({
+    id: c.id,
+    name: c.name || '',
+    role: c.role || 'Other',
+    email: c.email || '',
   }));
 }
 
