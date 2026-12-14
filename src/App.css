@@ -1,27 +1,31 @@
-.app-container {
-  width: 100%;
-  max-width: 100%;
-  min-height: 100vh;
-  overflow-y: auto;
-  overflow-x: hidden;
-  background-color: #000;
-  scroll-behavior: smooth;
-  -webkit-overflow-scrolling: touch;
-  margin: 0 auto;
-}
+/* In the base layer so Tailwind utilities on the new pages can override it.
+   The background comes from App.jsx: `lg-ambient` on public routes,
+   `bg-black` on admin routes. */
+@layer base {
+  .app-container {
+    width: 100%;
+    max-width: 100%;
+    min-height: 100vh;
+    overflow-y: auto;
+    overflow-x: hidden;
+    scroll-behavior: smooth;
+    -webkit-overflow-scrolling: touch;
+    margin: 0 auto;
+  }
 
-.app-container.admin-mode,
-.app-container.join-mode {
-  height: auto !important;
-  overflow: visible !important;
-}
+  .app-container.admin-mode,
+  .app-container.join-mode {
+    height: auto !important;
+    overflow: visible !important;
+  }
 
-/* Ensure all sections have smooth scrolling */
-section {
-  scroll-behavior: smooth;
-  overflow-x: hidden;
-}
+  /* Ensure all sections have smooth scrolling */
+  section {
+    scroll-behavior: smooth;
+    overflow-x: hidden;
+  }
 
-footer {
-  scroll-behavior: smooth;
+  footer {
+    scroll-behavior: smooth;
+  }
 }

@@ -1,6 +1,7 @@
-@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700;900&family=Outfit:wght@300;400;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700;900&family=Outfit:wght@300;400;700&family=Poppins:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap');
 
 @import "tailwindcss";
+@import "./styles/glass.css";
 
 :root {
   --font-heading: 'Cinzel', serif;
@@ -10,37 +11,43 @@
   --color-text: #e0e0e0;
 }
 
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-}
+/* These resets live in the base layer so Tailwind utilities can override
+   them. Unlayered, `* { padding: 0 }` beat every utility (p-4, px-6, pt-24 …)
+   whatever its specificity, and `*::before { padding: 0 }` would erase the
+   glass rim. */
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
 
-html {
-  scroll-behavior: smooth;
-  scroll-padding-top: 80px;
-  overflow-x: hidden;
-  width: 100%;
-  /* Prevent any child from creating horizontal scroll */
-  max-width: 100vw;
-}
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 84px;
+    overflow-x: hidden;
+    width: 100%;
+    /* Prevent any child from creating horizontal scroll */
+    max-width: 100vw;
+  }
 
-body {
-  font-family: var(--font-body);
-  background-color: #000 !important;
-  color: var(--color-text);
-  overflow-x: hidden;
-  overflow-y: auto;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  -webkit-overflow-scrolling: touch;
-  min-height: 100vh;
-  width: 100%;
-  max-width: 100vw;
-  margin: 0;
-  padding: 0;
+  body {
+    font-family: var(--font-body);
+    background-color: #000;
+    color: var(--color-text);
+    overflow-x: hidden;
+    overflow-y: auto;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    -webkit-overflow-scrolling: touch;
+    min-height: 100vh;
+    width: 100%;
+    max-width: 100vw;
+    margin: 0;
+    padding: 0;
+  }
 }
 
 #root {
@@ -177,30 +184,28 @@ html {
   }
 }
 
-/* ===== GLOBAL BUTTON STYLES ===== */
-button,
-.btn,
-.button,
-.load-more-btn,
-.register-btn,
-.navbar-whatsapp-btn,
-.mobile-menu-header button,
-.modal-btn,
-.action-btn,
-.new-btn,
-.ev-action-btn,
-.mu-action-btn,
-.ds-action-btn,
-.link-action-btn,
-.note-btn,
-.visit-btn,
-.explore-button-animated,
-.join-btn-primary,
-.admin-btn,
-.category-btn,
-.mt-modal-close,
-.close-modal {
-  border-radius: 14px;
+/* ===== GLOBAL BUTTON STYLES (legacy dark pages and admin) =====
+   In the base layer so `rounded-*` utilities on new components win. */
+@layer base {
+  button,
+  .btn,
+  .button,
+  .load-more-btn,
+  .register-btn,
+  .modal-btn,
+  .action-btn,
+  .new-btn,
+  .ev-action-btn,
+  .mu-action-btn,
+  .ds-action-btn,
+  .link-action-btn,
+  .note-btn,
+  .visit-btn,
+  .admin-btn,
+  .category-btn,
+  .close-modal {
+    border-radius: 14px;
+  }
 }
 
 /* Temporary global fix — remove once the JSX wrapper is corrected */
