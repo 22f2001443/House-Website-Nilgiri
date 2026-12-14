@@ -1,40 +1,45 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
-import Hero from '../components/Hero';
-import Sketchbook from '../components/Sketchbook';
-import Communities from '../components/Communities';
-import Events from '../components/Events';
-import Meetups from '../components/Meetups';
-import Achievements from '../components/Achievements';
-import VideoFeed from '../components/VideoFeed';
-import JoinWhatsApp from '../components/JoinWhatsApp';
+
+import { fetchAchievements, fetchCommunities, fetchEvents, fetchMeetups, fetchVideos } from '@/api/public';
+import { useAsync } from '@/hooks/use-async';
+import { Page } from '@/components/site/layout';
+import HomeHero from '@/components/home/HomeHero';
+import ForestNotes from '@/components/home/ForestNotes';
+import UpcomingEvents from '@/components/home/UpcomingEvents';
+import CommunitiesAndStories from '@/components/home/CommunitiesAndStories';
+import HallOfFame from '@/components/home/HallOfFame';
+import PulseInvite from '@/components/home/PulseInvite';
+
+const NO_EVENTS = { upcoming: [], past: [] };
 
 const Home = () => {
+    const events = useAsync(fetchEvents, [], NO_EVENTS);
+    const meetups = useAsync(fetchMeetups, [], []);
+    const communities = useAsync(fetchCommunities, [], []);
+    const achievements = useAsync(() => fetchAchievements(3), [], []);
+    const videos = useAsync(fetchVideos, [], []);
+
+    const upcoming = events.data.upcoming;
+
     return (
-        <div className="bg-black">
-            <Hero />
-
-            {/* Field-journal sketchbook — know more about the Nilgiri forest */}
-            <Sketchbook />
-
-            {/* These components are now in preview mode for the Home page */}
-            <VideoFeed />
-            <Events isPreview={true} />
-            <Meetups isPreview={true} />
-            <Achievements isPreview={true} />
-
-            {/* Communities carousel section */}
-            <Communities />
-
-            {/* Community page link for more details */}
-            <div className="py-20 flex flex-col items-center">
-                <Link to="/community" className="explore-button-animated mb-10">
-                    EXPLORE ALL COMMUNITIES
-                </Link>
-            </div>
-
-            <JoinWhatsApp />
-        </div>
+        <Page className="pb-0">
+            <HomeHero nextEvent={upcoming[0] || null} loading={events.loading} />
+            <ForestNotes />
+            <UpcomingEvents
+                events={upcoming}
+                eventsLoading={events.loading}
+                meetups={meetups.data}
+                meetupsLoading={meetups.loading}
+            />
+            <CommunitiesAndStories
+                communities={communities.data}
+                communitiesLoading={communities.loading}
+                videos={videos.data}
+                videosLoading={videos.loading}
+            />
+            <HallOfFame achievements={achievements.data} loading={achievements.loading} />
+            <PulseInvite />
+        </Page>
     );
 };
 
