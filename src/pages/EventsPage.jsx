@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Archive } from 'lucide-react';
 
@@ -25,10 +25,9 @@ const NO_EVENTS = { upcoming: [], past: [] };
 const EventsPage = () => {
     const [params, setParams] = useSearchParams();
     const { data, loading } = useAsync(fetchEvents, [], NO_EVENTS);
-    const [category, setCategory] = useState(ALL_CATEGORIES);
-
     const view = VIEWS.some((v) => v.value === params.get('view')) ? params.get('view') : 'all';
     const query = params.get('q') || '';
+    const category = params.get('category') || ALL_CATEGORIES;
 
     const updateParams = (changes) => {
         const next = new URLSearchParams(params);
@@ -38,10 +37,12 @@ const EventsPage = () => {
 
     const everything = useMemo(() => [...data.upcoming, ...data.past], [data]);
 
-    const categories = useMemo(
-        () => [...new Set(everything.map((e) => e.category).filter(Boolean))].sort((a, b) => a.localeCompare(b)),
-        [everything]
-    );
+    // Includes a category from the URL even before (or if no) events carry it.
+    const categories = useMemo(() => {
+        const found = new Set(everything.map((e) => e.category).filter(Boolean));
+        if (category !== ALL_CATEGORIES) found.add(category);
+        return [...found].sort((a, b) => a.localeCompare(b));
+    }, [everything, category]);
 
     // The open event lives in the URL (?event=<id>), so shared links open it.
     const linkedId = params.get('event');
@@ -76,7 +77,7 @@ const EventsPage = () => {
                             </TabsTrigger>
                         ))}
                     </TabsList>
-                    <Select value={category} onValueChange={setCategory}>
+                    <Select value={category} onValueChange={(c) => updateParams({ category: c === ALL_CATEGORIES ? null : c })}>
                         <SelectTrigger aria-label="Category" className="min-w-[200px]">
                             <SelectValue />
                         </SelectTrigger>
