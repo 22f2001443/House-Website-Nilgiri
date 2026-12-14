@@ -18,10 +18,10 @@ Data, endpoints and admin flows are unchanged, except for the wiring fixes in [�
 | Path | What |
 |---|---|
 | `src/styles/glass.css` | Theme tokens (`@theme`) and the glass utilities (`@utility`). Imported by `src/index.css` right after `tailwindcss`. |
-| `src/components/ui/` | shadcn/ui components in liquid glass: `button`, `badge`, `card`, `input` (`Input`, `SearchField`), `select`, `switch`, `tabs`, `dialog`, `dropdown-menu`, `avatar`, `radio-group` |
-| `src/components/site/` | Site-level pieces: `layout.jsx` (`Page`, `Section`, `Eyebrow`, `SectionHeading`, `PageHeader`), `bits.jsx` (`DateTile`, `ModeBadge`, `PhotoCard`, `EmptyState`, `CardSkeleton`), `events.jsx` (event cards, featured event, event dialog) |
+| `src/components/ui/` | shadcn/ui components in liquid glass: `button`, `badge`, `card`, `input` (`Input`, `SearchField`), `select`, `switch`, `tabs`, `dialog`, `dropdown-menu`, `avatar`, `radio-group`, `checkbox`, `label`, `textarea` |
+| `src/components/site/` | Site-level pieces: `layout.jsx` (`Page`, `Section`, `Eyebrow`, `SectionHeading`, `PageHeader`), `bits.jsx` (`DateTile`, `ModeBadge`, `PhotoCard`, `EmptyState`, `CardSkeleton`), `events.jsx` (event cards, featured event, event dialog), `community.jsx` (`CommunityMark`, `CommunityCard`, `CommunityDialog`) |
 | `src/components/home/` | The home page sections |
-| `src/api/public.js` | Fetch and normalise events, meetups, achievements, communities and videos for the public pages |
+| `src/api/public.js` | Fetch and normalise events, meetups, achievements, communities, resource links, contacts and videos for the public pages |
 | `src/hooks/use-async.js` | `useAsync(load, deps, fallback)` → `{ data, loading, error }` |
 | `src/lib/site-links.js` | Nav items, social links, resource links, Pulse form URL, contact email, meetup regions |
 | `public/glass/` | Photos used by the design (ambient backdrop, hero, field notes, Pulse banner, fallbacks) |
@@ -94,6 +94,9 @@ Each follows the shadcn/ui pattern: a function component with a `data-slot`, var
 | `DropdownMenu` | Frosted panel; used for the Students menu |
 | `Avatar` | Gloss orb (`tone` red/blue/purple; `size` default/lg/xl) with initials, or the photo inset in the orb |
 | `Switch`, `RadioGroup` | As on the components board |
+| `Checkbox` | Radix Checkbox; a pearl box that turns green gloss when ticked |
+| `Label` | Radix Label in `ink-2` semibold |
+| `Textarea` | The `Input` treatment for multi-line text: a glass panel around a real `<textarea>` |
 
 `/ui` shows the components and their main variants on one page, as on the canvas's components board. Check it after changing `glass.css` or a component.
 
@@ -109,6 +112,11 @@ Page state that a visitor might want to share lives in the query string, so a li
 | `/council` | UHC leader cards, then Operations, Regional coordinators, Mentors, Community admins, then any other team | none |
 | `/council/archive` | Past councils from `public/council-<year>.yml`, one tab per term | none |
 | `/achievements` | Category filter and achievement cards | none |
+| `/community` | Category tabs (only when communities have more than one category), search, community cards; the dialog loads the community's details (lead, events hosted, Join, Instagram) | `q`, `category`, `community` (opens the dialog; home community cards link here) |
+| `/join` | The community's Google Form, rebuilt in glass and split into up to three sections; answers are submitted through the API | `community` (required; without it the page asks the visitor to pick a community) |
+| `/resources` | Section chips, search, one grid of link cards per section (subsection shown on the card) | `q` |
+| `/important-contacts` | One grid of contact cards in role order (UHC, Secretary, Deputy Secretary, Web Admin, then A–Z, `Other` last), copy-email buttons | none |
+| `/contributors`, `/contributors/:id` | Builders from `public/contributors.yml`, grouped by tenure, newest first; profile with bio and links | none |
 | `/field-notes` | The old sketchbook scene, moved here from the home page | none |
 | `/gallery` | Empty state until there is gallery content | none |
 | `/ui` | Component kit | none |
@@ -121,7 +129,7 @@ The nav shows Home, Council, Events and Meetups, plus a **Students** menu (Hall 
 
 Tailwind v4 puts utilities in `@layer utilities`, and any unlayered CSS beats every layer. The old global resets (`* { margin: 0; padding: 0 }`, a global `button { border-radius }`, `.app-container`, `section` rules in `App.css`) were unlayered, so they silently overrode utilities such as `px-4` or `rounded-full`. They now sit in `@layer base`.
 
-Side effect: utilities that legacy pages already had (for example `pt-24`) now take effect where the reset used to cancel them. Check legacy pages when touching these files.
+Side effect: utilities that older markup already had (for example `pt-24`) now take effect where the reset used to cancel them. Check Login and the admin pages, which still use that markup, when touching these files.
 
 ## 8. Data and the admin portal
 
@@ -132,11 +140,19 @@ The public pages read the same endpoints as before, through `src/api/public.js`.
 | Events | `title`, `description`, `mode` (offline/online/hybrid), `category`, `location`, `date`, `time`, `image_url` (stored as `img_url`), `registration_link` | Home "Next up" and upcoming events, `/events` cards, featured event and dialog. Past or upcoming is worked out from `date`. |
 | Meetups | `title`, `description`, `location`, `organiser`, `date`, `time`, `img_url`, `register_link`, `insta_link`, `is_past`, `meetup_number` | Home meetups panel, `/meetups` cards and dialog (the dialog shows "Meetup #N") |
 | Achievements | `title`, `description`, `student_name`, `category`, `date`, `image` | Home Hall of Fame (the 3 most recently added), `/achievements` |
-| Communities | `name`, `description`, `image` | Home community cards (logo if uploaded, else an icon picked from the name), `/community` |
-| Council | `name`, `position`, `team`, `region`, `profile_photo_url`, `linkedin`, `tenure_year` | `/council`. Only the latest `tenure_year` in the table is shown (rows without a year are kept), the lead names the term, and LinkedIn is linked when it is an http(s) URL. `email` is never shown. |
-| Resources | `title`, `url`, section | `/resources`; links in the **Video** section feed the home "Watch our stories" card (newest first) |
+| Communities | `name`, `description`, `category`, `image`, `lead`, `joining_form`, `instagram`, events | Home community cards (logo if uploaded, else an icon picked from the name), `/community` cards and dialog, `/join`. The list endpoint returns raw event IDs, so the dialog loads `GET /communities/:id` for the events hosted. Without a `joining_form`, the form URL comes from `src/data/communityForms.js`. |
+| Council | `name`, `position`, `team`, `region`, `profile_photo_url`, `linkedin`, `tenure_year` | `/council`. Only the latest `tenure_year` in the table is shown (rows without a year are kept), the lead names the term, and LinkedIn is linked when it is an http(s) URL. `email` is never shown. See the note below on `public/council-<year>.yml`. |
+| Resources | `title`, `url`, `description`, section (`Section` or `Section > Subsection`) | `/resources` (http(s) links only); links in the **Video** section feed the home "Watch our stories" card (newest first) |
+| Contacts | `name`, `role`, `email` | `/important-contacts` |
 
 Admin team values `Operations`, `Mentor` and `Community Admin(s)` map to the page's groups; see `normalizeTeam` in `src/components/Council.jsx`.
+
+**Council members from the repo.** The newest file in `COUNCIL_ARCHIVE_YEARS` (today `public/council-2026-27.yml`) also feeds `/council`, through `mergeTerms`:
+
+- If the table and the file are for the same term, the page shows both. A person in both (matched by name, ignoring case and spacing) appears once: the table's values win, and the file fills fields the table lacks, such as `website`.
+- If one source has a newer term, only that source is shown.
+
+This is how the 2026–27 UHC (Secretary, Deputy Secretary, Web Admin) is listed while the table only has the regional coordinators. Adding them in Admin → Council later needs no code change. Members can have a `website` (http(s)), shown as a globe link next to LinkedIn.
 
 Changes made for this wiring:
 
@@ -156,9 +172,16 @@ The "current council = latest `tenure_year`" rule comes from `docs/council-histo
 - **Smaller scale** than the canvas; see [§3](#density).
 - **Missing posters** show a quiet placeholder in card grids; the featured event and the event and meetup dialogs fall back to a Nilgiri photo.
 
-## 10. Not ported yet
+## 10. Still dark
 
-These pages still use their dark styles, shown inside the light shell: Community (`/community`), Resources, Important Contacts, Contributors (list and detail) and Join. Login and the admin panel keep their dark theme on purpose (they render without the public nav and footer). Porting a page means rebuilding it from `Page`, `PageHeader`, `Section`, `Card` and the `ui` components, then deleting its CSS file.
+Every public page is in liquid glass. Login and the admin panel keep their dark theme on purpose (they render without the public nav and footer). `src/pages/ResourcesPage.css` stays because `AdminContacts` imports it; `src/components/JoinableCommunities.jsx` is unused and was left as it was.
+
+Behaviour changes from the port:
+
+- `/community` no longer shows made-up demo communities when the API fails; it shows an error state.
+- `/join?community=<id>` works on its own (shareable, survives a refresh); the Join button still passes the community in router state, so the page doesn't wait for the API.
+- The form's confirmation message is shown as plain text (HTML stripped), not injected as HTML.
+- The long Resources introduction is shortened to one paragraph.
 
 ## 11. Working on it
 
