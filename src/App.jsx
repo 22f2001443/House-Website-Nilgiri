@@ -27,6 +27,8 @@ import ContributorsPage from './pages/ContributorsPage';
 import ContributorDetailPage from './pages/ContributorDetailPage';
 import AdminContacts from './pages/admin/AdminContacts';
 import AdminContributors from './pages/admin/AdminContributors';
+import FieldNotesPage from './pages/FieldNotesPage';
+import UiKitPage from './pages/UiKitPage';
 import './App.css';
 
 const ScrollToTop = () => {
@@ -64,11 +66,18 @@ const AppContent = () => {
   const isAdmin = location.pathname.startsWith('/admin') || location.pathname === '/login';
   const isJoin = location.pathname === '/join';
 
+  // Public pages sit on the light liquid glass backdrop; admin stays dark.
+  useEffect(() => {
+    document.body.classList.toggle('bg-mist', !isAdmin);
+  }, [isAdmin]);
+
   return (
-    <div className={`app-container ${isAdmin ? 'admin-mode' : ''} ${isJoin ? 'join-mode' : ''}`}>
+    <div className={`app-container ${isAdmin ? 'admin-mode bg-black' : 'lg-ambient'} ${isJoin ? 'join-mode' : ''}`}>
       {!isAdmin && <Navbar />}
       <Routes>
         <Route path="/" element={<Home />} />
+        <Route path="/field-notes" element={<FieldNotesPage />} />
+        <Route path="/ui" element={<UiKitPage />} />
         <Route path="/events" element={<EventsPage />} />
         <Route path="/meetups" element={<MeetupsPage />} />
         <Route path="/achievements" element={<AchievementsPage />} />

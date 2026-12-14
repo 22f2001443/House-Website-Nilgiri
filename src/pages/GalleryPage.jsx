@@ -1,12 +1,18 @@
 import React from 'react';
+import { ImageIcon } from 'lucide-react';
 
-const GalleryPage = () => {
-    return (
-        <div className="max-w-[1400px] mx-auto px-6">
-            <h1>Gallery</h1>
-            <p>Gallery page content</p>
-        </div>
-    );
-};
+import { Page, PageHeader, Section } from '@/components/site/layout';
+import { EmptyState } from '@/components/site/bits';
+
+const GalleryPage = () => (
+    <Page>
+        <PageHeader eyebrow="Moments" title="Gallery" lead="Photographs from house events and meetups." />
+        <Section className="pt-4">
+            <EmptyState icon={ImageIcon} title="No photos yet">
+                Photos from house events will appear here.
+            </EmptyState>
+        </Section>
+    </Page>
+);
 
 export default GalleryPage;
