@@ -22,7 +22,7 @@ const Home = () => {
     const upcoming = events.data.upcoming;
 
     return (
-        <Page className="pb-0">
+        <Page className="p-0 sm:pt-0">
             <HomeHero nextEvent={upcoming[0] || null} loading={events.loading} />
             <ForestNotes />
             <UpcomingEvents

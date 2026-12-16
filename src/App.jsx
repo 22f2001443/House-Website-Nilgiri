@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
+import HomeMasthead from './components/home/HomeMasthead';
 import Home from './pages/Home';
 import EventsPage from './pages/EventsPage';
 import MeetupsPage from './pages/MeetupsPage';
@@ -64,6 +65,7 @@ function App() {
 const AppContent = () => {
   const location = useLocation();
   const isAdmin = location.pathname.startsWith('/admin') || location.pathname === '/login';
+  const isHome = location.pathname === '/';
   const isJoin = location.pathname === '/join';
 
   // Public pages sit on the light liquid glass backdrop; admin stays dark.
@@ -72,8 +74,8 @@ const AppContent = () => {
   }, [isAdmin]);
 
   return (
-    <div className={`app-container ${isAdmin ? 'admin-mode bg-black' : 'lg-ambient'} ${isJoin ? 'join-mode' : ''}`}>
-      {!isAdmin && <Navbar />}
+    <div className={`app-container ${isAdmin ? 'admin-mode bg-black' : isHome ? 'editorial-home' : 'lg-ambient'} ${isJoin ? 'join-mode' : ''}`}>
+      {isHome ? <HomeMasthead /> : !isAdmin && <Navbar />}
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/field-notes" element={<FieldNotesPage />} />
